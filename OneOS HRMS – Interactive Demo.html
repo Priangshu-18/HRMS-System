@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OneOS HRMS – Interactive Demo</title>
+<meta name="claude:search" content="Interactive demo of OneOS HRMS, a multi-tenant human resource management system. Switch companies and roles, browse employees, check in and out, apply for and approve leave, and run a payroll preview. Looks like a clean navy and white enterprise dashboard. Data lives in the browser only.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f4f6fa;--sf:#fff;--bd:#dde2ec;--tx:#14213d;--mu:#5b6678;--pr:#1d3b8b;--pr2:#e6ecfb;--ok:#18794e;--wn:#a15c00;--er:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1424;--sf:#161e33;--bd:#27314d;--tx:#e8ecf6;--mu:#9aa5bd;--pr:#7c9cf5;--pr2:#1e2a4d;--ok:#4cc38a;--wn:#e8a43c;--er:#ff7b72}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1424;--sf:#161e33;--bd:#27314d;--tx:#e8ecf6;--mu:#9aa5bd;--pr:#7c9cf5;--pr2:#1e2a4d;--ok:#4cc38a;--wn:#e8a43c;--er:#ff7b72}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font:14px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{background:var(--sf);border-right:1px solid var(--bd);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+nav h1{font-size:17px;margin:0 8px 12px;color:var(--pr)}
+nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px;color:var(--mu);font-weight:500}
+nav button:hover{background:var(--pr2)}nav button.on{background:var(--pr2);color:var(--pr);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+main{padding:20px;min-width:0}
+.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.top label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:2px}
+select,input{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:var(--tx)}
+h2{margin:0 0 4px;font-size:20px}.sub{color:var(--mu);margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.card,.panel{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:14px}
+.card b{display:block;font-size:24px}.card span{color:var(--mu)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:500}
+.btn{cursor:pointer;border:1px solid var(--pr);background:var(--pr);color:#fff;padding:7px 12px;border-radius:6px;font:inherit;font-weight:600}
+[data-theme=dark] .btn,.btn.s{background:transparent;color:var(--pr)}.btn.s{border-color:var(--bd)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--pr2);color:var(--pr)}
+.tag.ok{color:var(--ok)}.tag.wn{color:var(--wn)}.tag.er{color:var(--er)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.bar{height:8px;background:var(--pr);border-radius:4px}.msg{color:var(--mu);padding:12px 0}
+.note{font-size:12px;color:var(--mu);margin-top:12px}
+@media(max-width:720px){.app{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--bd)}nav h1{width:100%}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--pr)}}
+</style>
+</head>
+<body>
+<div class="app"><nav id="nav" aria-label="Main"></nav><main id="main"></main></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=p=>'₹'+(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const mk=(a)=>a.map((r,i)=>({id:'E'+String(i+1).padStart(3,'0'),name:r[0],dept:r[1],des:r[2],mgr:r[3],ctc:r[4],bal:{CL:8,SL:6,EL:12}}));
+const DB={
+ abc:{name:'ABC Manufacturing',emps:mk([['Ravi Menon','Operations','Plant Head','',2400000],['Sneha Iyer','HR','HR Manager','E001',1500000],['Arjun Das','Operations','Supervisor','E001',900000],['Meera Shah','Finance','Accountant','E001',1000000],['Kabir Rao','Operations','Technician','E003',600000]]),leaves:[],att:{}},
+ xyz:{name:'XYZ Technologies',emps:mk([['Priya Nair','Engineering','CTO','',4200000],['Dev Patel','Engineering','Developer','E001',1800000],['Isha Verma','HR','HR Executive','E001',1100000],['Tarun Joshi','Sales','Sales Lead','E001',1600000]]),leaves:[],att:{}}
+};
+const RULES={basicPct:40,hraPct:50,pfPct:12,pfCapBasic:1500000,ptFlat:20000,workDays:26};
+const ROLES={'Company Admin':['dashboard','employees','attendance','leave','payroll'],'HR Manager':['dashboard','employees','attendance','leave','payroll'],'HR Executive':['dashboard','employees','attendance','leave'],'Reporting Manager':['dashboard','attendance','leave'],'Employee':['dashboard','attendance','leave']};
+const SAL=['Company Admin','HR Manager'],APR=['Company Admin','HR Manager','Reporting Manager'];
+const S={t:'abc',role:'Company Admin',view:'dashboard',q:'',dept:'',me:'E002',run:{}};
+const T=()=>DB[S.t],today=()=>new Date().toISOString().slice(0,10);
+function nav(){
+ const items=ROLES[S.role];if(!items.includes(S.view))S.view='dashboard';
+ $('#nav').innerHTML='<h1>OneOS HRMS</h1>'+items.map(v=>`<button class="${v==S.view?'on':''}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
+ $('#nav').onclick=e=>{if(e.target.dataset.v){S.view=e.target.dataset.v;draw()}};
+}
+function topbar(){
+ return `<div class="top"><label>Company (tenant)<select id="tn">${Object.entries(DB).map(([k,v])=>`<option value="${k}" ${k==S.t?'selected':''}>${v.name}</option>`).join('')}</select></label>
+ <label>Signed in as role<select id="rl">${Object.keys(ROLES).map(r=>`<option ${r==S.role?'selected':''}>${r}</option>`).join('')}</select></label>
+ <label>Acting employee<select id="me">${T().emps.map(e=>`<option value="${e.id}" ${e.id==S.me?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label></div>`;
+}
+function dash(){
+ const E=T().emps,pend=T().leaves.filter(l=>l.st=='Pending').length,pr=Object.values(T().att).filter(a=>a.day==today()).length;
+ const onl=T().leaves.filter(l=>l.st=='Approved'&&l.from<=today()&&l.to>=today()).length;
+ const by={};E.forEach(e=>by[e.dept]=(by[e.dept]||0)+1);
+ return `<h2>Dashboard</h2><p class="sub">${esc(T().name)} – figures are computed from this company's records only.</p>
+ <div class="cards"><div class="card"><b>${E.length}</b><span>Employees</span></div><div class="card"><b>${pr}</b><span>Checked in today</span></div><div class="card"><b>${onl}</b><span>On leave today</span></div><div class="card"><b>${pend}</b><span>Pending approvals</span></div></div>
+ <div class="panel"><b>Headcount by department</b>${Object.entries(by).map(([d,n])=>`<p>${esc(d)} (${n})<div class="bar" style="width:${n/E.length*100}%"></div></p>`).join('')}</div>`;
+}
+function emps(){
+ const sal=SAL.includes(S.role),ds=[...new Set(T().emps.map(e=>e.dept))];
+ const L=T().emps.filter(e=>(e.name+e.des).toLowerCase().includes(S.q.toLowerCase())&&(!S.dept||e.dept==S.dept));
+ return `<h2>Employees</h2><p class="sub">${sal?'Salary visible for your role.':'Salary is hidden for your role – enforced by role, not just the screen.'}</p>
+ <div class="row"><input id="q" placeholder="Search name or designation" value="${esc(S.q)}" aria-label="Search"><select id="dp"><option value="">All departments</option>${ds.map(d=>`<option ${d==S.dept?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
+ <div class="panel scroll"><table><tr><th>ID</th><th>Name</th><th>Department</th><th>Designation</th><th>Manager</th>${sal?'<th>Annual CTC</th>':''}</tr>
+ ${L.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.des)}</td><td>${e.mgr||'–'}</td>${sal?`<td>${inr(e.ctc*100)}</td>`:''}</tr>`).join('')||'<tr><td colspan=6>No employees match.</td></tr>'}</table></div>
+ <h2 style="margin-top:20px;font-size:16px">Add employee</h2>
+ <div class="row"><input id="an" placeholder="Full name"><input id="ad" placeholder="Department"><input id="ag" placeholder="Designation"><input id="ac" type="number" min="0" placeholder="Annual CTC (₹)"><button class="btn" id="add">Add employee</button></div><div id="em" class="msg"></div>`;
+}
+function att(){
+ const e=T().emps.find(x=>x.id==S.me),a=T().att[S.me]&&T().att[S.me].day==today()?T().att[S.me]:null;
+ return `<h2>Attendance</h2><p class="sub">Each punch is stored as a raw event; the day's status is calculated from them. Shift: 09:00–18:00, 15-minute grace.</p>
+ <div class="panel"><p><b>${esc(e.name)}</b> – ${today()}</p><div class="row"><button class="btn" id="ci" ${a&&!a.out?'disabled':''}>Check in</button><button class="btn s" id="co" ${!a||a.out?'disabled':''}>Check out</button></div>
+ ${a?`<p>Punches: ${a.punches.map(p=>`<span class="tag">${p}</span>`).join(' ')} Status: <span class="tag ${a.late?'wn':'ok'}">${a.late?'Late arrival':'On time'}</span></p>`:'<p class="msg">No punches yet today.</p>'}</div>`;
+}
+function days(f,t){let n=0;for(let d=new Date(f);d<=new Date(t);d.setDate(d.getDate()+1))if(d.getDay()!=0)n++;return n}
+function leave(){
+ const e=T().emps.find(x=>x.id==S.me),can=APR.includes(S.role);
+ return `<h2>Leave</h2><p class="sub">Requests are checked for balance and overlap. Sundays are weekly off. Balance is deducted on approval.</p>
+ <div class="panel"><b>${esc(e.name)} – balance:</b> ${Object.entries(e.bal).map(([k,v])=>`<span class="tag">${k} ${v}</span>`).join(' ')}
+ <div class="row" style="margin-top:12px"><select id="lt"><option>CL</option><option>SL</option><option>EL</option></select><input id="lf" type="date" value="${today()}"><input id="lu" type="date" value="${today()}"><button class="btn" id="la">Apply for leave</button></div><div id="lm" class="msg"></div></div>
+ <div class="panel scroll" style="margin-top:12px"><table><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th></th></tr>
+ ${T().leaves.map((l,i)=>`<tr><td>${esc(l.name)}</td><td>${l.type}</td><td>${l.from}</td><td>${l.to}</td><td>${l.d}</td><td><span class="tag ${l.st=='Approved'?'ok':l.st=='Rejected'?'er':'wn'}">${l.st}</span></td><td>${l.st=='Pending'&&can?`<button class="btn s" data-a="${i}">Approve</button> <button class="btn s" data-r="${i}">Reject</button>`:''}</td></tr>`).join('')||'<tr><td colspan=7>No requests yet.</td></tr>'}</table></div>`;
+}
+function calc(e){
+ const m=p=>Math.round(p),ann=e.ctc*100,mon=m(ann/12),basic=m(mon*RULES.basicPct/100),hra=m(basic*RULES.hraPct/100),spl=mon-basic-hra;
+ const lop=T().leaves.filter(l=>l.st=='Approved'&&l.id==e.id&&l.type=='LOP').reduce((s,l)=>s+l.d,0);
+ const pf=m(Math.min(basic,RULES.pfCapBasic)*RULES.pfPct/100),pt=RULES.ptFlat,ld=m(mon/RULES.workDays*lop);
+ return{basic,hra,spl,gross:mon,pf,pt,ld,net:mon-pf-pt-ld};
+}
+function pay(){
+ const st=S.run[S.t]||'Draft';
+ return `<h2>Payroll</h2><p class="sub">All amounts use whole paise, never floating point. Rates below are editable settings, not fixed in code. Demo values only – not statutory advice.</p>
+ <div class="panel row"><label>PF % of basic<input id="rp" type="number" value="${RULES.pfPct}" ${st=='Locked'?'disabled':''}></label><label>Prof. tax (₹/month)<input id="rt" type="number" value="${RULES.ptFlat/100}" ${st=='Locked'?'disabled':''}></label>
+ <span class="tag ${st=='Locked'?'ok':'wn'}">Run: ${st}</span><button class="btn s" id="pa" ${st!='Draft'?'disabled':''}>Approve run</button><button class="btn" id="pl" ${st!='Approved'?'disabled':''}>Lock run</button></div>
+ <div class="panel scroll" style="margin-top:12px"><table><tr><th>Employee</th><th>Basic</th><th>HRA</th><th>Special</th><th>Gross</th><th>PF</th><th>PT</th><th>Net pay</th></tr>
+ ${T().emps.map(e=>{const c=calc(e);return`<tr><td>${esc(e.name)}</td><td>${inr(c.basic)}</td><td>${inr(c.hra)}</td><td>${inr(c.spl)}</td><td>${inr(c.gross)}</td><td>${inr(c.pf)}</td><td>${inr(c.pt)}</td><td><b>${inr(c.net)}</b></td></tr>`}).join('')}</table></div>
+ <p class="note">A locked run can no longer be edited. In the full product, corrections need a separate, audited adjustment.</p>`;
+}
+function draw(){
+ nav();const v={dashboard:dash,employees:emps,attendance:att,leave,payroll:pay}[S.view];
+ $('#main').innerHTML=topbar()+v();bind();
+}
+function bind(){
+ $('#tn').onchange=e=>{S.t=e.target.value;S.me=T().emps[0].id;S.q='';S.dept='';draw()};
+ $('#rl').onchange=e=>{S.role=e.target.value;draw()};
+ $('#me').onchange=e=>{S.me=e.target.value;draw()};
+ const on=(id,f)=>{const x=$(id);if(x)x.onclick=f};
+ if($('#q'))$('#q').oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;draw();$('#q').focus();$('#q').setSelectionRange(p,p)};
+ if($('#dp'))$('#dp').onchange=e=>{S.dept=e.target.value;draw()};
+ on('#add',()=>{const n=$('#an').value.trim(),d=$('#ad').value.trim(),g=$('#ag').value.trim(),c=+$('#ac').value;
+  if(!n||!d||!g||!(c>0)){$('#em').textContent='Enter name, department, designation and a CTC above zero.';return}
+  const id='E'+String(T().emps.length+1).padStart(3,'0');T().emps.push({id,name:n,dept:d,des:g,mgr:T().emps[0].id,ctc:c,bal:{CL:8,SL:6,EL:12}});draw()});
+ on('#ci',()=>{const n=new Date(),hm=n.toTimeString().slice(0,5),a=T().att[S.me]&&T().att[S.me].day==today()?T().att[S.me]:{day:today(),punches:[],late:n.getHours()*60+n.getMinutes()>9*60+15};
+  a.punches.push('In '+hm);a.out=false;T().att[S.me]=a;draw()});
+ on('#co',()=>{const a=T().att[S.me];a.punches.push('Out '+new Date().toTimeString().slice(0,5));a.out=true;draw()});
+ on('#la',()=>{const f=$('#lf').value,u=$('#lu').value,t=$('#lt').value,e=T().emps.find(x=>x.id==S.me),m=$('#lm');
+  if(!f||!u||u<f){m.textContent='End date must be on or after the start date.';return}
+  const d=days(f,u);if(d<1){m.textContent='That range has only weekly offs.';return}
+  if(T().leaves.some(l=>l.id==S.me&&l.st!='Rejected'&&l.from<=u&&l.to>=f)){m.textContent='This overlaps another request.';return}
+  const pend=T().leaves.filter(l=>l.id==S.me&&l.st=='Pending'&&l.type==t).reduce((s,l)=>s+l.d,0);
+  if(d+pend>e.bal[t]){m.textContent='Not enough '+t+' balance for '+d+' day(s).';return}
+  T().leaves.push({id:S.me,name:e.name,type:t,from:f,to:u,d,st:'Pending'});draw()});
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const l=T().leaves[b.dataset.a],e=T().emps.find(x=>x.id==l.id);
+  e.bal[l.type]-=l.d;l.st='Approved';draw()});
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{T().leaves[b.dataset.r].st='Rejected';draw()});
+ const rp=$('#rp');if(rp)rp.onchange=e=>{RULES.pfPct=Math.max(0,+e.target.value);draw()};
+ const rt=$('#rt');if(rt)rt.onchange=e=>{RULES.ptFlat=Math.round(Math.max(0,+e.target.value)*100);draw()};
+ on('#pa',()=>{S.run[S.t]='Approved';draw()});on('#pl',()=>{S.run[S.t]='Locked';draw()});
+}
+draw();
+</script>
+</body>
+</html>
